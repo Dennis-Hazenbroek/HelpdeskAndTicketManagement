@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "host": "smtp.example.com",
+  "port": 587,
+  "mode": "starttls",
+  "sender": "helpdesk@example.com",
+  "username": "helpdesk@example.com",
+  "password_source": "keyring"
+}

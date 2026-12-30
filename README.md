@@ -4,7 +4,7 @@ A Python-based helpdesk application for managing IT support requests, customers,
 
 The project offers two interfaces that use the same JSON data format: a menu-driven command-line interface (CLI) and a desktop graphical user interface (GUI) built with Tkinter.
 
-**Project status:** CLI v1.0.0 · GUI v1.0.0-gui (desktop testing in progress)
+**Project status:** CLI v1.1.0-rc2 · GUI v1.1.0-rc2-gui (release candidates; final display check pending)
 
 ## Features
 
@@ -19,7 +19,7 @@ The project offers two interfaces that use the same JSON data format: a menu-dri
 | Scheduled maintenance | Schedule work, track overdue tasks and retain completion history |
 | Service level agreements (SLAs) | Configure response and resolution targets by priority and monitor compliance |
 | Reporting | Ticket workload, response and resolution reports, technician activity and SLA reports, with CSV export |
-| Email notifications | Preview and confirm customer status updates before sending via SMTP |
+| Email notifications | Configure SMTP locally; preview and confirm customer status updates before sending |
 | Administration | User accounts, role-based permissions, password changes, audit history, backups and restoration |
 
 ### Ticket lifecycle
@@ -40,7 +40,7 @@ Work logs record the first response when work or a resolution is logged. SLA tar
 - **JSON** for persistent local storage
 - **CSV** for report exports
 - **SMTP** with TLS for customer email notifications
-- **Bash** and the Linux Secret Service keyring for the optional CLI launcher
+- **Bash** for the optional CLI launcher and the Linux Secret Service keyring for optional SMTP authentication
 
 The applications use the Python standard library; no third-party Python packages or database server are required. Tkinter may need to be installed separately on some Linux distributions.
 
@@ -50,9 +50,12 @@ Use the following filenames when placing the project files in the repository. If
 
 ```text
 ITHelpdeskandTicketManagementSystem/
-├── ITHelpdeskandTicketManagementSystem_v1_0.py
-├── ITHelpdeskandTicketManagementSystem_GUI_v1_0.py
+├── ITHelpdeskandTicketManagementSystem_v1_1.py
+├── ITHelpdeskandTicketManagementSystem_GUI_v1_1.py
 ├── run_helpdesk.sh
+├── helpdesk_smtp.example.json
+├── test_helpdesk_release.py
+├── .gitignore
 └── README.md
 ```
 
@@ -65,7 +68,7 @@ The JSON data, backups, lock file and exported reports are created locally as ne
 - Python 3 and a terminal.
 - A graphical desktop environment with Tkinter for the GUI.
 - An SMTP account and a configured password if email notifications are required.
-- On Linux, Bash and `secret-tool` if using the optional keyring-based launcher.
+- On Linux, Bash for the optional launcher and `secret-tool` if using keyring authentication.
 
 On Linux Mint or another Debian/Ubuntu-based distribution, install Tkinter and the optional keyring command-line utility if needed:
 
@@ -78,14 +81,14 @@ Download or clone the repository, then open a terminal in the project directory.
 ### Run the GUI
 
 ```bash
-python3 ITHelpdeskandTicketManagementSystem_GUI_v1_0.py
+python3 ITHelpdeskandTicketManagementSystem_GUI_v1_1.py
 ```
 
 Alternatively, on Linux:
 
 ```bash
-chmod +x ITHelpdeskandTicketManagementSystem_GUI_v1_0.py
-./ITHelpdeskandTicketManagementSystem_GUI_v1_0.py
+chmod +x ITHelpdeskandTicketManagementSystem_GUI_v1_1.py
+./ITHelpdeskandTicketManagementSystem_GUI_v1_1.py
 ```
 
 The GUI offers sidebar navigation, searchable tables, ticket detail views and forms for entering and updating records. Email sending is performed in a background worker so the interface can continue displaying progress.
@@ -93,81 +96,111 @@ The GUI offers sidebar navigation, searchable tables, ticket detail views and fo
 ### Run the CLI
 
 ```bash
-python3 ITHelpdeskandTicketManagementSystem_v1_0.py
+python3 ITHelpdeskandTicketManagementSystem_v1_1.py
 ```
 
 Alternatively, on Linux:
 
 ```bash
-chmod +x ITHelpdeskandTicketManagementSystem_v1_0.py
-./ITHelpdeskandTicketManagementSystem_v1_0.py
+chmod +x ITHelpdeskandTicketManagementSystem_v1_1.py
+./ITHelpdeskandTicketManagementSystem_v1_1.py
 ```
 
 The CLI presents a numbered menu for accessing the same core helpdesk modules.
 
 ### Optional CLI launcher
 
-A Bash launcher, `run_helpdesk.sh`, can retrieve the SMTP password from the Linux keyring and start the CLI application automatically.
-
-After configuring it with your own SMTP settings and storing the password securely in your unlocked keyring:
+The optional Bash launcher starts the CLI without embedding an SMTP account or password.
 
 ```bash
-chmod +x run_helpdesk.sh ITHelpdeskandTicketManagementSystem_v1_0.py
+chmod +x run_helpdesk.sh
 ./run_helpdesk.sh
 ```
 
-The launcher expects the CLI script to be in the same directory and to have the filename shown above. If it cannot retrieve the password, it exits rather than starting the CLI. You can instead run the Python script directly when email is not required.
-
-The GUI is standalone and does not need the shell launcher.
+The GUI is standalone and does not need a shell launcher. Both applications now manage their own SMTP configuration.
 
 ## Email configuration
 
-Customer status emails are optional and require explicit confirmation before sending. The ticket changes are saved before email sending, so a delivery failure does not undo the ticket update.
+**Email notifications are disabled by default.** Neither program nor the launcher contains a real account address or SMTP password.
 
-The following environment variables are supported:
+### Configure SMTP in either interface
+
+1. Open the Administration section as an administrator.
+2. In the CLI choose **Configure SMTP email**; in the GUI select **SMTP settings**.
+3. Enable email notifications and enter your server hostname, encryption mode, port, sender address, username and password source.
+4. Save the settings. Both interfaces use the same local **`helpdesk_smtp.json`** file beside the Python scripts. Changes apply to the next email without restarting the application.
+5. Set up the password using one of the options below, then send a test ticket status update to an address you control.
+
+For Gmail, for example, enter host `smtp.gmail.com`, port `587`, mode `starttls` and your own Gmail address as the SMTP username and sender. Use your mail provider's required authentication credentials. These are examples only; no personal account is preconfigured.
+
+Alternatively, copy the example configuration and edit it locally:
+
+```bash
+cp helpdesk_smtp.example.json helpdesk_smtp.json
+```
+
+Set `enabled` to `true` only after replacing the example host, sender and username. The password source must be one of:
+
+- `keyring`: retrieve the password from the Linux Secret Service keyring.
+- `environment`: use the `HELPDESK_SMTP_PASSWORD` environment variable.
+- `none`: no SMTP authentication (for an appropriately configured trusted relay; leave the username blank).
+
+Only STARTTLS and implicit TLS are supported. A blank port automatically selects 587 for STARTTLS or 465 for implicit TLS.
+
+### Linux keyring (recommended for Linux Mint)
+
+For improved security, the keyring entry is scoped to your SMTP hostname and username. Store your credentials once using the exact host (lowercase) and username you configured above:
+
+```bash
+SMTP_HOST="smtp.gmail.com"
+read -rp "SMTP username: " SMTP_USER
+secret-tool store --label="IT Helpdesk SMTP" application it-helpdesk \
+  smtp-host "$SMTP_HOST" smtp-user "$SMTP_USER"
+unset SMTP_HOST SMTP_USER
+```
+
+Enter the SMTP password when prompted by `secret-tool`. Do not enter the password directly in a shell command or commit it to Git.
+
+**Upgrading from v1.0:** The old keyring entry used only `application it-helpdesk`. For security, v1.1 does not silently reuse that unscoped entry. Store the password once with the new hostname and username attributes as shown above. This prevents a changed SMTP host or account from accidentally retrieving the old account's secret. The existing unscoped entry will not be deleted automatically.
+
+### Environment variables (alternative or automated setup)
+
+Values set in the process environment override the equivalent local settings. The following variables are supported:
 
 | Variable | Description | Example |
 | --- | --- | --- |
+| `HELPDESK_SMTP_ENABLED` | Enable or disable email | `true` |
 | `HELPDESK_SMTP_HOST` | SMTP server hostname | `smtp.example.com` |
-| `HELPDESK_SMTP_PORT` | SMTP server port | `587` (STARTTLS) or `465` (implicit TLS) |
-| `HELPDESK_SMTP_MODE` | Connection encryption mode | `starttls` or `ssl` |
-| `HELPDESK_SMTP_USER` | SMTP account username | `helpdesk@example.com` |
-| `HELPDESK_SMTP_FROM` | Sender email address | `helpdesk@example.com` |
-| `HELPDESK_SMTP_PASSWORD` | SMTP account password or application-specific password | Set securely at runtime |
+| `HELPDESK_SMTP_PORT` | SMTP server port | `587` |
+| `HELPDESK_SMTP_MODE` | Encryption mode | `starttls` or `ssl` |
+| `HELPDESK_SMTP_USER` | SMTP username | `helpdesk@example.com` |
+| `HELPDESK_SMTP_FROM` | Sender email | `helpdesk@example.com` |
+| `HELPDESK_SMTP_PASSWORD_SOURCE` | Authentication source | `environment`, `keyring`, or `none` |
+| `HELPDESK_SMTP_PASSWORD` | Password when source is environment | Set securely at runtime |
 
-Example configuration for an authenticated SMTP service in Bash (replace the example settings with those of your provider):
+For a completely environment-based setup:
 
 ```bash
+export HELPDESK_SMTP_ENABLED=true
 export HELPDESK_SMTP_HOST="smtp.example.com"
 export HELPDESK_SMTP_PORT="587"
 export HELPDESK_SMTP_MODE="starttls"
 export HELPDESK_SMTP_USER="helpdesk@example.com"
 export HELPDESK_SMTP_FROM="helpdesk@example.com"
+export HELPDESK_SMTP_PASSWORD_SOURCE=environment
 
 read -rsp "SMTP password: " HELPDESK_SMTP_PASSWORD
 echo
 export HELPDESK_SMTP_PASSWORD
 
-python3 ITHelpdeskandTicketManagementSystem_GUI_v1_0.py
+python3 ITHelpdeskandTicketManagementSystem_GUI_v1_1.py
 
 unset HELPDESK_SMTP_PASSWORD
 ```
 
-Run the CLI Python script instead if preferred. Use an application-specific password if required by your mail provider.
+Run the CLI script instead if preferred. Existing environment-only setups that supply host and sender still work when no local settings file exists; they infer environment authentication for a supplied username. An existing disabled local configuration must be explicitly enabled.
 
-### Linux keyring (optional)
-
-To configure the existing keyring lookup, store a password under the service attributes used by the launcher:
-
-```bash
-secret-tool store --label="IT Helpdesk SMTP" application it-helpdesk
-```
-
-Enter the SMTP password when prompted. The launcher retrieves the password from the keyring at runtime; it does not need to be included in the script. The current GUI also supports the existing keyring lookup for its original configured Gmail account. For other SMTP accounts, supply the environment variables described above.
-
-**Note:** The original local configuration contains account-specific SMTP defaults in the shell launcher and GUI source. Before publishing the project publicly, generalise those defaults or make them configurable without embedding a personal email address. Do not place SMTP passwords, tokens or real customer information in source control.
-
-SMTP server acceptance is recorded in the ticket history; it does not guarantee that the message reaches the recipient.
+Passwords never belong in `helpdesk_smtp.json`, the ticket data, source code, backups or report exports. They are obtained only after confirming an email. Both versions save ticket changes before optional email delivery; a missing password, disabled SMTP or delivery failure does not undo ticket changes. Server acceptance is recorded in ticket history but does not guarantee delivery.
 
 ## Data storage and backups
 
@@ -182,10 +215,10 @@ Backups are stored in the `TicketManagement_backups/` directory. Administrators 
 The GUI and CLI both accept the `--data-file` option. This is useful for testing without changing live records:
 
 ```bash
-python3 ITHelpdeskandTicketManagementSystem_GUI_v1_0.py --data-file test_data.json
+python3 ITHelpdeskandTicketManagementSystem_GUI_v1_1.py --data-file test_data.json
 ```
 
-Both applications support an operating-system-level session lock. Close one version before opening the other with the same data file. The application is designed for local, single-instance use rather than simultaneous access by a team over a network.
+Both applications support an operating-system-level session lock. Close one version before opening the other with the same data file. The application is designed for local, single-instance use rather than simultaneous access by a team over a network. Alternate data files still share the SMTP configuration; disable SMTP or override its settings when testing so you do not email real customers.
 
 ## Security and administration
 
@@ -201,32 +234,13 @@ Users with accounts can change their own password. Application passwords are sto
 
 Application roles are not a substitute for operating-system file permissions. Keep data files and backups in a private directory accessible only to authorised users.
 
-### Recommended Git ignore rules
+### Safe publishing
 
-Add a `.gitignore` file with rules such as:
+A `.gitignore` file is supplied. It excludes local JSON files (including SMTP configuration and ticket data), lock files, backups, CSV exports, environment files, and Python caches. The intentionally generic SMTP example is allowed.
 
-```gitignore
-# Local helpdesk records, backups and locks
-TicketManagement.json
-TicketManagement.json.lock
-TicketManagement_backups/
-test_data.json
-test_data.json.lock
-test_data_backups/
+Before the first commit, check the files with `git status` and review staged changes with `git diff --cached`. Do not commit `helpdesk_smtp.json`, actual ticket records, backups, exported reports, passwords or tokens. Only the example configuration belongs in the repository.
 
-# Local report exports and configuration
-*.csv
-.env
-.env.*
-!.env.example
-
-# Python-generated files
-__pycache__/
-*.py[cod]
-.venv/
-```
-
-If you use an alternative data filename, also ignore that file, its lock and its backup directory. Review staged changes before committing to GitHub; ignore rules do not remove files that are already tracked.
+Ignore rules do not remove previously tracked files or secrets from Git history. If credentials have already been committed, revoke or rotate them and address the existing history before publishing. Only publish the project source and generic sample configuration; never publish live records or credentials.
 
 ## Suggested first run
 
@@ -242,16 +256,21 @@ If you use an alternative data filename, also ignore that file, its lock and its
 
 ## Testing and current status
 
-The CLI has been tested with live SMTP email delivery. The initial GUI version passed automated checks covering:
+RC2 build validation: all 18 automated tests passed, including the three new
+headless column-sizing checks. Python compilation and launcher shell syntax
+also passed. The live Tk window was not run in the build environment.
 
-- Python syntax and compatibility with the CLI JSON format.
-- Ticket lifecycle and legacy record linking.
-- Inventory, maintenance and CSV reporting.
-- User permissions, backups and restoration.
-- Transaction rollback, input validation and session locking.
-- SMTP environment configuration and simulated Linux keyring retrieval.
+The previous CLI release was tested with live SMTP delivery. The v1.1 release candidates preserve the JSON data format and ticket workflow while separating SMTP settings from account credentials.
 
-The GUI still requires desktop visual and live SMTP delivery testing. It should be treated as a version under evaluation, not a fully validated production release. No graphical screenshot is included until the interface has been tested on a real desktop.
+Run the automated regression suite from the extracted project directory:
+
+```bash
+python3 -m unittest -v test_helpdesk_release
+```
+
+The suite uses temporary data and configuration files and mocked SMTP and keyring services. It does not send real email or access your actual keyring. It covers shared settings, administrator configuration, environment overrides, missing and malformed configuration, account-scoped keyring retrieval, password handling, TLS transport, ticket persistence, backups, reports and CLI/GUI data compatibility.
+
+All RC1 functional and live SMTP acceptance checks were reported as passing by Dennis on Linux Mint. RC2 adjusts only the graphical layout: the navigation panel now sizes to its actual font and controls, all data tables measure headings and cell contents, columns stretch into available space, narrow windows retain horizontal scrolling, and table row heights follow the font. Long descriptions use the existing detail views for full text. Business logic and SMTP configuration are unchanged. A final local visual check is required, including high-DPI font scaling and scrolling; test using a separate JSON data file before adopting it.
 
 ## Author
 
@@ -260,3 +279,7 @@ The GUI still requires desktop visual and live SMTP delivery testing. It should 
 This project demonstrates practical Python development, user-interface design, JSON persistence, support workflow modelling and secure email integration.
 
 Portfolio: [dennishazenbroek.com](https://www.dennishazenbroek.com/)
+
+## Licence
+
+No licence has been included in the supplied project files. A licence should be selected and added before distributing the repository for others to reuse or modify.
