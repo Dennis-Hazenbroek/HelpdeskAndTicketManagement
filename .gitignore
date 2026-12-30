@@ -1,0 +1,19 @@
+# Never commit local configuration or helpdesk data. The example is safe.
+*.json
+!helpdesk_smtp.example.json
+*.lock
+*_backups/
+*.csv
+.env
+.env.*
+!.env.example
+*.local.sh
+
+# Python / editor / package artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+*.zip
